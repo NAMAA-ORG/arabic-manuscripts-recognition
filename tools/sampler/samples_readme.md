@@ -16,7 +16,7 @@ pip install PyMuPDF
 ## Usage
 
 ```bash
-python sample_pages.py manuscript.pdf -n 10 -o sampled_pages
+python tools/sampler/sampler.py manuscript.pdf -n 10 -o sampled_pages
 ```
 
 Where:
@@ -30,7 +30,7 @@ Where:
 Use `--seed` to make the same pages selected every time:
 
 ```bash
-python sample_pages.py manuscript.pdf -n 10 -o sampled_pages --seed 42
+python tools/sampler/sampler.py manuscript.pdf -n 10 -o sampled_pages --seed 42
 ```
 
 ## Output

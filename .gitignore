@@ -216,3 +216,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project
+.DS_Store
+*.kate-swp
+*~
+# default output of tools/sampler/sampler.py (scratch)
+sampled_pages/
+# per-GPU temp files from inference_multiple_vlms.py
+shard_*.csv
+_subset_*.csv
+# LoRA adapters are large: keep them on Drive / Hugging Face
+lora_*/

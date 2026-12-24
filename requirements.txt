@@ -1,0 +1,15 @@
+# Data preparation (runs anywhere)
+PyMuPDF          # tools/sampler/sampler.py
+pandas
+pillow
+
+# Inference, benchmark and fine-tuning (CUDA GPU; built for Kaggle 2x T4)
+torch
+transformers     # Gemma 4 presets need a recent release
+accelerate
+peft
+bitsandbytes     # 4/8-bit quantization
+jiwer            # CER
+qwen-vl-utils    # fast_test.py only
+
+# On Kaggle, also run: pip uninstall -y torchao   (the preinstalled one is too old for peft)

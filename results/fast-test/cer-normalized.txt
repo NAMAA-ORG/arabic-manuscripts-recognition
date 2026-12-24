@@ -1,0 +1,3 @@
+Pages scored: 51/51
+Corpus CER (normalized):     0.6730
+Mean per-page CER:           1.2749   median: 0.6254

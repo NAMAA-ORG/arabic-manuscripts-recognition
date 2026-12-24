@@ -19,7 +19,8 @@ model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
 predictions, references = [], []
 
 for _, row in df.iterrows():
-    image = Image.open(f"{ROOT}/{row['path']}").convert("RGB")
+    rel = str(row["path"]).replace("\\", "/")  # CSV stores Windows-style paths
+    image = Image.open(f"{ROOT}/{rel}").convert("RGB")
     messages = [{"role": "user", "content": [
         {"type": "image", "image": image},
         {"type": "text", "text": "Transcribe the Arabic manuscript exactly. Output only the main text, no explanation."}

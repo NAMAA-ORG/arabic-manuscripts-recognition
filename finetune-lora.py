@@ -10,7 +10,9 @@ Trains on the NAMAA pages of this repository only (dataset_relative.csv) and sco
 the adapters on held-out NAMAA pages.
 
 Validation split (--split):
-    page  --val_per_doc pages from every group (default; same hands/books in train and val)
+    fixed the pages listed in --val_csv (default: splits/val.csv, the 10 pages used by the
+          Oct/Nov 2026 runs), so results stay comparable as new pages are annotated
+    page  --val_per_doc random pages from every group (same hands/books in train and val)
     doc   whole groups held out (harder: tests transfer to unseen hands/books)
 
 The validation loss is computed after every epoch; the adapter of the epoch with the
@@ -64,11 +66,13 @@ def arabic_fraction(text) -> float:
     return sum("\u0600" <= c <= "\u06ff" for c in chars) / max(len(chars), 1)
 
 
-def load_namaa(csv_path: Path, root: Path, split: str, val_per_doc: int, val_frac: float, seed: int):
+def load_namaa(csv_path: Path, root: Path, split: str, val_per_doc: int, val_frac: float, seed: int,
+               val_csv: Path = None):
     """Read dataset_relative.csv and split it into train / validation pages.
 
     Groups are the folders under Files_demo/ (one annotator's hand / book each).
-    split="page": val_per_doc pages from every group; split="doc": whole groups held out.
+    split="fixed": the pages listed in val_csv; split="page": val_per_doc pages from every group;
+    split="doc": whole groups held out.
     """
     df = pd.read_csv(csv_path)
     df["rel"] = df.path.str.replace("\\", "/", regex=False)
@@ -80,7 +84,16 @@ def load_namaa(csv_path: Path, root: Path, split: str, val_per_doc: int, val_fra
     print(f"Dropping garbled/empty references: {int(bad.sum())}")
     df = df[~bad].reset_index(drop=True)
 
-    if split == "page":
+    if split == "fixed":
+        if val_csv is None or not val_csv.exists():
+            raise FileNotFoundError(f"--split fixed needs --val_csv; not found: {val_csv}")
+        wanted = set(pd.read_csv(val_csv).path.str.replace("\\", "/", regex=False))
+        missing = wanted - set(df.rel)
+        if missing:
+            raise ValueError(f"Validation pages not in {csv_path.name}: {sorted(missing)}")
+        val_df = df[df.rel.isin(wanted)]
+        train_df = df.drop(val_df.index)
+    elif split == "page":
         # Same groups in train and val, different pages; at least one page per group stays in train
         val_idx = [
             i for _, g in df.groupby("doc")
@@ -322,11 +335,13 @@ def finetune(args):
     csv_path = Path(args.csv).resolve()
     root = Path(args.root).resolve()
     output_dir = Path(args.output).resolve()
+    val_list = Path(args.val_csv).resolve() if args.val_csv else None  # before chdir
     output_dir.mkdir(parents=True, exist_ok=True)
     os.chdir(output_dir)  # run() / compare() read and write results_*.csv here
 
     random.seed(args.seed)
-    train_df, val_df = load_namaa(csv_path, root, args.split, args.val_per_doc, args.val_frac, args.seed)
+    train_df, val_df = load_namaa(csv_path, root, args.split, args.val_per_doc, args.val_frac, args.seed,
+                                  val_csv=val_list)
 
     # What inference_multiple_vlms.run() reads, plus a record of the split
     val_csv = output_dir / "val.csv"
@@ -365,8 +380,11 @@ if __name__ == "__main__":
                         help="NAMAA CSV with `path` and `main_text` columns (default: dataset_relative.csv)")
     parser.add_argument("--root", default=".", help="Directory the image paths are relative to (default: .)")
     parser.add_argument("-o", "--output", default="lora_output", help="Output directory (default: lora_output)")
-    parser.add_argument("--split", default="page", choices=["page", "doc"],
-                        help="page: --val_per_doc pages from every group; doc: whole groups held out (default: page)")
+    parser.add_argument("--split", default="fixed", choices=["fixed", "page", "doc"],
+                        help="fixed: pages in --val_csv; page: --val_per_doc pages from every group; "
+                             "doc: whole groups held out (default: fixed)")
+    parser.add_argument("--val_csv", default=str(Path(__file__).resolve().parent / "splits" / "val.csv"),
+                        help="Validation pages for --split fixed (default: splits/val.csv)")
     parser.add_argument("--val_per_doc", type=int, default=2,
                         help="Validation pages per group with --split page (default: 2)")
     parser.add_argument("--val_frac", type=float, default=0.25,

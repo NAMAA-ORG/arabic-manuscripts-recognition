@@ -1,0 +1,7 @@
+,run,pages,corpus_cer,median_cer,Remarks
+1,gemma4-e4B,49,0.543829,0.519613,4-Bit
+2,Qwen2.5-3B,49,0.626597,0.578563,Full Precision
+3,Qwen2.5-7B,49,0.703079,0.675439,4-Bit
+4,Qwen3-8B,49,0.730548,0.71504,4-Bit
+5,Qari,49,0.770623,0.761194,Qari-OCR-v0.3-VL-2B-Instruct
+6,Qwen3-4B,49,0.794699,0.735319,Full Precision

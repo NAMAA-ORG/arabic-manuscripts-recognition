@@ -1,0 +1,2 @@
+Corpus CER (normalized):     0.7947
+Mean per-page CER:           0.8689   median: 0.7353

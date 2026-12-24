@@ -115,8 +115,11 @@ def prepare_dataset():
             continue
 
         for image_path in images:
-            # resolved_path = str(image_path.resolve())
-            resolved_path = "Files_demo\\"+str(image_path.relative_to(INPUT_DIR))
+            # Always Windows-style separators, whatever OS builds the CSV, so paths
+            # match the existing results files (readers convert "\" to "/").
+            resolved_path = "\\".join(
+                (INPUT_DIR.name, *image_path.relative_to(INPUT_DIR).parts)
+            )
 
             if resolved_path in seen_images:
                 print(f"[WARNING] Duplicate image skipped: {image_path}")
@@ -134,7 +137,8 @@ def prepare_dataset():
     ) as csvfile:
         writer = csv.DictWriter(
             csvfile,
-            fieldnames=["path", "main_text"]
+            fieldnames=["path", "main_text"],
+            lineterminator="\n",
         )
         writer.writeheader()
         writer.writerows(rows)
