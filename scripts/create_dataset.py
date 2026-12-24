@@ -6,8 +6,9 @@ from typing import Optional
 
 
 # ================= CONFIGURATION =================
-INPUT_DIR = Path("Files_demo")
-OUTPUT_CSV = Path("dataset_relative.csv")
+REPO_ROOT = Path(__file__).resolve().parents[1]
+INPUT_DIR = REPO_ROOT / "data" / "pages"
+OUTPUT_CSV = REPO_ROOT / "data" / "dataset_relative.csv"
 
 IMAGE_EXTENSIONS = {
     ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".bmp"
@@ -115,11 +116,9 @@ def prepare_dataset():
             continue
 
         for image_path in images:
-            # Always Windows-style separators, whatever OS builds the CSV, so paths
-            # match the existing results files (readers convert "\" to "/").
-            resolved_path = "\\".join(
-                (INPUT_DIR.name, *image_path.relative_to(INPUT_DIR).parts)
-            )
+            # Relative to the repo root, always with Windows-style separators
+            # whatever OS builds the CSV (readers convert "\" to "/").
+            resolved_path = "\\".join(image_path.relative_to(REPO_ROOT).parts)
 
             if resolved_path in seen_images:
                 print(f"[WARNING] Duplicate image skipped: {image_path}")

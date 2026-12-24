@@ -6,11 +6,11 @@
 Built for Kaggle (2x T4). Training runs on GPU 0; evaluation uses inference_multiple_vlms.run()
 on both GPUs, so validation CER is directly comparable with the benchmark.
 
-Trains on the NAMAA pages of this repository only (dataset_relative.csv) and scores
+Trains on the NAMAA pages of this repository only (data/dataset_relative.csv) and scores
 the adapters on held-out NAMAA pages.
 
 Validation split (--split):
-    fixed the pages listed in --val_csv (default: splits/val.csv, the 10 pages used by the
+    fixed the pages listed in --val_csv (default: data/splits/val.csv, the 10 pages used by the
           Oct/Nov 2026 runs), so results stay comparable as new pages are annotated
     page  --val_per_doc random pages from every group (same hands/books in train and val)
     doc   whole groups held out (harder: tests transfer to unseen hands/books)
@@ -20,8 +20,8 @@ lowest validation loss is saved as lora_namaa_best, and only that adapter is sco
 CER on the validation pages (one inference pass instead of one per epoch).
 
 Usage:
-    python finetune-lora.py --csv dataset_relative.csv --root . -o lora_out
-    python finetune-lora.py --csv dataset_relative.csv --root . --epochs 2 --no_baseline
+    python scripts/finetune_lora.py -o lora_out
+    python scripts/finetune_lora.py -o lora_out --epochs 2 --no_baseline
 
 Outputs (in --output):
     lora_namaa_ep<N>/, lora_namaa_best/       LoRA adapters (peft)
@@ -30,7 +30,7 @@ Outputs (in --output):
     train_history.csv, split.csv, val.csv
 
 Use an adapter afterwards:
-    python inference_multiple_vlms.py --preset gemma4-e4b --quant 4bit --device_map per-gpu --adapter lora_out/lora_namaa_best
+    python scripts/inference_multiple_vlms.py --preset gemma4-e4b --quant 4bit --device_map per-gpu --adapter lora_out/lora_namaa_best
 """
 
 import argparse
@@ -70,13 +70,13 @@ def load_namaa(csv_path: Path, root: Path, split: str, val_per_doc: int, val_fra
                val_csv: Path = None):
     """Read dataset_relative.csv and split it into train / validation pages.
 
-    Groups are the folders under Files_demo/ (one annotator's hand / book each).
+    Groups are the folders under data/pages/ (one annotator's hand / book each).
     split="fixed": the pages listed in val_csv; split="page": val_per_doc pages from every group;
     split="doc": whole groups held out.
     """
     df = pd.read_csv(csv_path)
     df["rel"] = df.path.str.replace("\\", "/", regex=False)
-    df["doc"] = df.rel.map(lambda p: p.split("/")[1] if p.count("/") >= 2 else "all")
+    df["doc"] = df.rel.map(lambda p: p.split("/")[-3] if p.count("/") >= 2 else "all")
     df["img"] = df.rel.map(lambda p: str(root / p))
     df["text"] = df.main_text.astype(str)
 
@@ -376,15 +376,16 @@ if __name__ == "__main__":
     )
 
     # Data
-    parser.add_argument("--csv", default="dataset_relative.csv",
-                        help="NAMAA CSV with `path` and `main_text` columns (default: dataset_relative.csv)")
-    parser.add_argument("--root", default=".", help="Directory the image paths are relative to (default: .)")
+    parser.add_argument("--csv", default=K.DEFAULT_CSV,
+                        help="NAMAA CSV with `path` and `main_text` columns (default: data/dataset_relative.csv)")
+    parser.add_argument("--root", default=K.REPO_ROOT,
+                        help="Directory the image paths are relative to (default: the repo root)")
     parser.add_argument("-o", "--output", default="lora_output", help="Output directory (default: lora_output)")
     parser.add_argument("--split", default="fixed", choices=["fixed", "page", "doc"],
                         help="fixed: pages in --val_csv; page: --val_per_doc pages from every group; "
                              "doc: whole groups held out (default: fixed)")
-    parser.add_argument("--val_csv", default=str(Path(__file__).resolve().parent / "splits" / "val.csv"),
-                        help="Validation pages for --split fixed (default: splits/val.csv)")
+    parser.add_argument("--val_csv", default=os.path.join(K.REPO_ROOT, "data", "splits", "val.csv"),
+                        help="Validation pages for --split fixed (default: data/splits/val.csv)")
     parser.add_argument("--val_per_doc", type=int, default=2,
                         help="Validation pages per group with --split page (default: 2)")
     parser.add_argument("--val_frac", type=float, default=0.25,

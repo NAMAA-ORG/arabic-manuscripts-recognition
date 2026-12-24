@@ -16,7 +16,7 @@ pip install PyMuPDF
 ## Usage
 
 ```bash
-python tools/sampler/sampler.py manuscript.pdf -n 10 -o sampled_pages
+python scripts/sampler.py manuscript.pdf -n 10 -o sampled_pages
 ```
 
 Where:
@@ -30,7 +30,7 @@ Where:
 Use `--seed` to make the same pages selected every time:
 
 ```bash
-python tools/sampler/sampler.py manuscript.pdf -n 10 -o sampled_pages --seed 42
+python scripts/sampler.py manuscript.pdf -n 10 -o sampled_pages --seed 42
 ```
 
 ## Output
@@ -61,6 +61,12 @@ The annotation file contains the following template:
 ```
 
 The researcher should replace the template text with the transcription of the main text and marginal text.
+
+When the page is annotated, move its folder to `data/pages/<annotator>/` and rebuild the dataset:
+
+```bash
+python scripts/create_dataset.py
+```
 
 ## Notes
 

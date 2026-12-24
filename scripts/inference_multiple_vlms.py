@@ -7,15 +7,18 @@ model copy on each GPU and splits the pages between them (one worker process
 per GPU), which roughly doubles throughput.
 
 Shell:
-    python inference_multiple_vlms.py --list
-    python inference_multiple_vlms.py --preset qari --csv dataset_relative.csv --root .
-    python inference_multiple_vlms.py --preset gemma4-e4b --quant 4bit --device_map per-gpu --tag gemma4-e4b-4bit
-    python inference_multiple_vlms.py --compare
+    python scripts/inference_multiple_vlms.py --list
+    python scripts/inference_multiple_vlms.py --preset qari
+    python scripts/inference_multiple_vlms.py --preset gemma4-e4b --quant 4bit --device_map per-gpu --tag gemma4-e4b-4bit
+    python scripts/inference_multiple_vlms.py --compare
+
+--csv defaults to data/dataset_relative.csv and --root to the repo root, whatever the
+working directory; results_<tag>.csv files are written to the working directory.
 
 Python:
     import inference_multiple_vlms as K
     ocr = K.OCR("qari", gpu=0); print(ocr.transcribe("page.png")); ocr.free()
-    K.run("qari", csv="dataset_relative.csv", root=".")
+    K.run("qari")
     K.compare()
 
 T4 has no bf16 or FlashAttention-2, so models run in fp16 with sdpa attention.
@@ -34,6 +37,9 @@ import warnings
 from types import SimpleNamespace
 
 import pandas as pd
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_CSV = os.path.join(REPO_ROOT, "data", "dataset_relative.csv")
 
 
 DEFAULT_PROMPT = "Transcribe the Arabic manuscript exactly. Output only the main text, no explanation."
@@ -271,7 +277,7 @@ def score(df):
     return df
 
 
-def run(preset="qwen25-3b", csv="dataset_relative.csv", root=".", nshards=2, limit=None, **overrides):
+def run(preset="qwen25-3b", csv=DEFAULT_CSV, root=REPO_ROOT, nshards=2, limit=None, **overrides):
     """Benchmark a preset on the CSV (or its first `limit` rows), one worker process per GPU.
 
     Writes results_<tag>.csv to the working directory and returns it as a DataFrame.
@@ -348,9 +354,10 @@ def parse_args(argv=None):
                         help="Print the CER table of all results_*.csv in the working directory and exit")
     parser.add_argument("--preset", default="qwen25-3b", choices=sorted(PRESETS),
                         help="Model preset (default: qwen25-3b)")
-    parser.add_argument("--csv", default="dataset_relative.csv",
-                        help="CSV with `path` and `main_text` columns (default: dataset_relative.csv)")
-    parser.add_argument("--root", default=".", help="Directory the image paths are relative to (default: .)")
+    parser.add_argument("--csv", default=DEFAULT_CSV,
+                        help="CSV with `path` and `main_text` columns (default: data/dataset_relative.csv)")
+    parser.add_argument("--root", default=REPO_ROOT,
+                        help="Directory the image paths are relative to (default: the repo root)")
     parser.add_argument("--nshards", type=int, default=2, help="Number of GPUs to split the pages over (default: 2)")
     parser.add_argument("--limit", type=int, help="Only the first N rows of the CSV")
 

@@ -8,32 +8,36 @@ models (VLMs) and to fine-tune them with QLoRA.
 
 | Step | Script | What it does |
 |---|---|---|
-| 1. Sample pages | `tools/sampler/sampler.py` | Random pages from a PDF → `page_XXXX/page.png` (2× resolution) + `annotation.txt` template |
-| 2. Annotate | by hand | Fill `<MAIN>` (main text) and `<HAMISH>` (margin text) in each `annotation.txt` |
-| 3. Build dataset | `create_dataset.py` | Reads `<MAIN>` from every annotation under `Files_demo/`, normalizes it, writes `dataset_relative.csv` |
-| 4. Benchmark | `inference_multiple_vlms.py` | Zero-shot transcription with 16 VLM presets, scored by CER |
-| 5. Fine-tune | `finetune-lora.py` | QLoRA on Gemma-4-E4B (4-bit), scored on the fixed validation pages |
-| (quick check) | `fast_test.py` | Minimal Qwen2.5-VL-3B baseline |
+| 1. Sample pages | `scripts/sampler.py` | Random pages from a PDF → `page_XXXX/page.png` (2× resolution) + `annotation.txt` template |
+| 2. Annotate | by hand, see `docs/annotation_guide.md` | Fill `<MAIN>` (main text) and `<HAMISH>` (margin text), then move the folder to `data/pages/<annotator>/` |
+| 3. Build dataset | `scripts/create_dataset.py` | Reads `<MAIN>` from every annotation under `data/pages/`, normalizes it, writes `data/dataset_relative.csv` |
+| 4. Benchmark | `scripts/inference_multiple_vlms.py` | Zero-shot transcription with 16 VLM presets, scored by CER |
+| 5. Fine-tune | `scripts/finetune_lora.py` | QLoRA on Gemma-4-E4B (4-bit), scored on the fixed validation pages |
+| (quick check) | `scripts/fast_test.py` | Minimal Qwen2.5-VL-3B baseline |
 
 ```bash
 pip install -r requirements.txt
 
-python tools/sampler/sampler.py manuscript.pdf -n 10 -o sampled_pages --seed 42
-python create_dataset.py                       # after adding/editing annotations
+python scripts/sampler.py manuscript.pdf -n 10 -o sampled_pages --seed 42
+python scripts/create_dataset.py                  # after adding/editing annotations
 
-python inference_multiple_vlms.py --list        # presets
-python inference_multiple_vlms.py --preset gemma4-e4b --quant 4bit --device_map per-gpu --tag gemma4-e4b-4bit
-python inference_multiple_vlms.py --compare     # CER table of all results_*.csv in the working dir
+python scripts/inference_multiple_vlms.py --list   # presets
+python scripts/inference_multiple_vlms.py --preset gemma4-e4b --quant 4bit --device_map per-gpu --tag gemma4-e4b-4bit
+python scripts/inference_multiple_vlms.py --compare  # CER table of all results_*.csv in the working dir
 
-python finetune-lora.py --csv dataset_relative.csv --root . -o lora_out
+python scripts/finetune_lora.py -o lora_out
 ```
+
+Defaults point to `data/dataset_relative.csv` and the repo root, so the scripts work from any
+working directory. Pass `--csv` / `--root` to use another CSV or a copy of the data elsewhere
+(e.g. a Kaggle dataset). Benchmark results (`results_<tag>.csv`) are written to the working directory.
 
 The GPU scripts are built for Kaggle (2× T4, fp16, sdpa attention); see the docstrings for details.
 
 ## Data
 
-`Files_demo/<annotator>/<page>/` holds one page image plus its transcription.
-`dataset_relative.csv` has two columns, `path` (Windows-style, relative to the repo root; the
+`data/pages/<annotator>/<page>/` holds one page image plus its transcription.
+`data/dataset_relative.csv` has two columns, `path` (Windows-style, relative to the repo root; the
 scripts convert `\` to `/`) and `main_text` (normalized: no diacritics or tatweel, unified alef, ى→ي).
 
 | Group | Pages |
@@ -45,12 +49,12 @@ scripts convert `\` to `/`) and `main_text` (normalized: no diacritics or tatwee
 | Serry_Samples | 9 |
 | **Total** | **70** |
 
-### Splits (`splits/`)
+### Splits (`data/splits/`)
 
 | File | Contents | Use |
 |---|---|---|
-| `val.csv` | 10 pages, 2 per group | Fixed validation set. `finetune-lora.py` uses it by default (`--split fixed`), so new runs are comparable with the Oct/Nov 2026 LoRA results. |
-| `benchmark_v1_49pages.csv` | The 49 pages of the first benchmark | Re-run a model on exactly the pages behind the table below: `--csv splits/benchmark_v1_49pages.csv` |
+| `val.csv` | 10 pages, 2 per group | Fixed validation set. `scripts/finetune_lora.py` uses it by default (`--split fixed`), so new runs are comparable with the Oct/Nov 2026 LoRA results. |
+| `benchmark_v1_49pages.csv` | The 49 pages of the first benchmark | Re-run a model on exactly the pages behind the table below: `--csv data/splits/benchmark_v1_49pages.csv` |
 
 Do not add pages from `val.csv` to training, and keep it unchanged unless the whole team agrees
 to start a new benchmark version.
@@ -60,7 +64,7 @@ to start a new benchmark version.
 Raw outputs are in `results/`. CER is computed after the same normalization on reference and
 prediction (lower is better).
 
-### Zero-shot benchmark (`splits/benchmark_v1_49pages.csv`, Oct 2026)
+### Zero-shot benchmark (`data/splits/benchmark_v1_49pages.csv`, Oct 2026)
 
 | Model | Corpus CER | Median page CER | Pages with CER > 1 (loops) |
 |---|---|---|---|
@@ -74,7 +78,7 @@ prediction (lower is better).
 Not run yet: `baseer-nakba` (historical Arabic HTR), `internvl35-4b`, `nanonets`, `dots`,
 `gemma4-e2b`, `gemma4-12b`, `gemma4-26b`.
 
-### QLoRA, Gemma-4-E4B (`splits/val.csv`, 10 pages)
+### QLoRA, Gemma-4-E4B (`data/splits/val.csv`, 10 pages)
 
 | Run | Val CER | Base model, same pages |
 |---|---|---|
@@ -90,10 +94,14 @@ removing the bad pages 58 and 59 of Israa_samples.
 ## Repository layout
 
 ```
-Files_demo/              annotated pages, one folder per annotator
-dataset_relative.csv     path + normalized main text (built by create_dataset.py)
-splits/                  fixed validation set, frozen benchmark page list
-results/                 benchmark and fine-tuning outputs
-tools/sampler/           page sampler
-create_dataset.py  inference_multiple_vlms.py  finetune-lora.py  fast_test.py
+data/
+  pages/<annotator>/<page>/   page image + annotation.txt
+  dataset_relative.csv        path + normalized main text (built by scripts/create_dataset.py)
+  splits/                     fixed validation set, frozen benchmark page list
+scripts/                      sampler, dataset builder, benchmark, fine-tuning, quick test
+docs/                         annotation guide
+results/                      benchmark and fine-tuning outputs
 ```
+
+Result files from before the Dec 2026 restructure list image paths as `Files_demo\...`;
+that folder is now `data/pages/`.

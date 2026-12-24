@@ -1,13 +1,15 @@
 # pip install -U torch transformers accelerate pillow pandas jiwer qwen-vl-utils
 
+from pathlib import Path
+
 import pandas as pd
 import torch
 from PIL import Image
 from jiwer import cer
 from transformers import Qwen2_5_VLForConditionalGeneration, AutoProcessor
 
-CSV = "dataset_relative.csv"
-ROOT = "."  # Dataset root; relative image paths resolve from here
+ROOT = Path(__file__).resolve().parents[1]  # repo root; image paths in the CSV are relative to it
+CSV = ROOT / "data" / "dataset_relative.csv"
 MODEL = "Qwen/Qwen2.5-VL-3B-Instruct"
 
 df = pd.read_csv(CSV)
