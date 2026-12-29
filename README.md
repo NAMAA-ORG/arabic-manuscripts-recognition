@@ -10,7 +10,7 @@ models (VLMs) and to fine-tune them with QLoRA.
 |---|---|---|
 | 1. Sample pages | `scripts/sampler.py` | Random pages from a PDF → `page_XXXX/page.png` (2× resolution) + `annotation.txt` template |
 | 2. Annotate | by hand, see `docs/annotation_guide.md` | Fill `<MAIN>` (main text) and `<HAMISH>` (margin text), then move the folder to `data/pages/<annotator>/` |
-| 3. Build dataset | `scripts/create_dataset.py` | Reads `<MAIN>` from every annotation under `data/pages/`, normalizes it, writes `data/dataset_relative.csv` |
+| 3. Build dataset | `scripts/create_dataset.py` | Reads `<MAIN>` from every annotation under `data/pages/`, normalizes it, writes `data/dataset_relative.csv`. Skips unfilled templates; stops if two pages have the same text |
 | 4. Benchmark | `scripts/inference_multiple_vlms.py` | Zero-shot transcription with 16 VLM presets, scored by CER |
 | 5. Fine-tune | `scripts/finetune_lora.py` | QLoRA on Gemma-4-E4B (4-bit), scored on the fixed validation pages |
 | (quick check) | `scripts/fast_test.py` | Minimal Qwen2.5-VL-3B baseline |
@@ -42,19 +42,26 @@ scripts convert `\` to `/`) and `main_text` (normalized: no diacritics or tatwee
 
 | Group | Pages |
 |---|---|
-| Israa_samples | 10 |
+| Israa_samples | 9 |
 | Karim_samples | 10 |
 | Khloud_Data_Samples | 10 |
-| Muhammed-Ragab | 31 |
+| Muhammed-Ragab | 30 |
 | Serry_Samples | 9 |
-| **Total** | **70** |
+| **Total** | **68** |
+
+`data/temp/` holds pages taken out of the dataset; no script reads it:
+
+| Page | Why | To bring it back |
+|---|---|---|
+| `Israa_samples/page_0175` | Its transcription is a copy of `page_0174` | Transcribe the page, move it back to `data/pages/Israa_samples/`, run `create_dataset.py` |
+| `Muhammed-Ragab/page_0274` | Photo of the book's spine, no text | Not needed |
 
 ### Splits (`data/splits/`)
 
 | File | Contents | Use |
 |---|---|---|
 | `val.csv` | 10 pages, 2 per group | Fixed validation set. `scripts/finetune_lora.py` uses it by default (`--split fixed`), so new runs are comparable with the Oct/Nov 2026 LoRA results. |
-| `benchmark_v1_49pages.csv` | The 49 pages of the first benchmark | Re-run a model on exactly the pages behind the table below: `--csv data/splits/benchmark_v1_49pages.csv` |
+| `benchmark_v1_49pages.csv` | The 49 pages of the first benchmark | Re-run a model on exactly the pages behind the table below: `--csv data/splits/benchmark_v1_49pages.csv`. `Israa_samples/page_0175` is now in `data/temp/`, so a re-run scores 48 of the 49 pages |
 
 Do not add pages from `val.csv` to training, and keep it unchanged unless the whole team agrees
 to start a new benchmark version.
@@ -96,6 +103,7 @@ removing the bad pages 58 and 59 of Israa_samples.
 ```
 data/
   pages/<annotator>/<page>/   page image + annotation.txt
+  temp/                       pages taken out of the dataset (not read by any script)
   dataset_relative.csv        path + normalized main text (built by scripts/create_dataset.py)
   splits/                     fixed validation set, frozen benchmark page list
 scripts/                      sampler, dataset builder, benchmark, fine-tuning, quick test
