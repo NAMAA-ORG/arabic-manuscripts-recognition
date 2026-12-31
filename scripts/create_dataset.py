@@ -13,6 +13,9 @@ OUTPUT_CSV = REPO_ROOT / "data" / "dataset_relative.csv"
 IMAGE_EXTENSIONS = {
     ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".bmp"
 }
+
+# <MAIN> placeholder written by sampler.py; a page that still has it was never transcribed
+TEMPLATE_MAIN = "النص الأساسي"
 # =================================================
 
 
@@ -64,7 +67,16 @@ def extract_main_text(txt_path: Path) -> Optional[str]:
         return None
 
     text = normalize_arabic(match.group(1))
-    return text if text else None
+
+    if not text:
+        print(f"[WARNING] Empty MAIN section in {txt_path}")
+        return None
+
+    if text == normalize_arabic(TEMPLATE_MAIN):
+        print(f"[WARNING] Template not filled in, page skipped: {txt_path}")
+        return None
+
+    return text
 
 
 def find_paired_images(txt_path: Path) -> list[Path]:
@@ -91,6 +103,28 @@ def find_paired_images(txt_path: Path) -> list[Path]:
 
     print(f"[WARNING] Ambiguous image pairing: {txt_path}")
     return []
+
+
+def check_duplicate_texts(rows: list[dict]) -> None:
+    """Stop if several pages have the same text: at least one has the wrong transcription.
+
+    The script cannot tell which page is right, and a copy shared by a training page and a
+    validation page leaks the answer, so nothing is written until someone fixes it.
+    """
+    pages_by_text = {}
+    for row in rows:
+        pages_by_text.setdefault(row["main_text"], []).append(row["path"])
+
+    duplicates = [pages for pages in pages_by_text.values() if len(pages) > 1]
+    if not duplicates:
+        return
+
+    lines = ["[ERROR] These pages have identical MAIN text:"]
+    for pages in duplicates:
+        lines.append("  - " + "  ==  ".join(pages))
+    lines.append(f"Correct the wrong annotation or move the page out of {INPUT_DIR}, then run again.")
+    lines.append(f"{OUTPUT_CSV.name} was not changed.")
+    raise SystemExit("\n".join(lines))
 
 
 def prepare_dataset():
@@ -130,6 +164,8 @@ def prepare_dataset():
                 "path": resolved_path,
                 "main_text": main_text,
             })
+
+    check_duplicate_texts(rows)
 
     with OUTPUT_CSV.open(
         "w", encoding="utf-8-sig", newline=""
